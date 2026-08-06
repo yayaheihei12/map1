@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>广西多民族分布 · AI动态地图</title>
+    <!-- 引入 ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js">
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0b0f1a;
+            font-family: 'Segoe UI', 'PingFang SC', Roboto, 'Helvetica Neue', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            color: #fff;
+        }
+
+        #map-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: radial-gradient(ellipse at center, #141b2b 0%, #0a0e18 100%);
+        }
+
+        #chart {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ===== 顶部标题栏 ===== */
+        .header {
+            position: absolute;
+            top: 24px;
+            left: 30px;
+            z-index: 20;
+            pointer-events: none;
+            user-select: none;
+        }
+        .header h1 {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #f0e68c, #ffd700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.15);
+            margin-bottom: 6px;
+        }
+        .header .sub {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 4px;
+            font-weight: 300;
+            border-left: 2px solid rgba(255, 215, 0, 0.4);
+            padding-left: 14px;
+        }
+        .header .sub em {
+            font-style: normal;
+            color: rgba(255, 215, 0, 0.85);
+        }
+
+        /* ===== 统计信息 ===== */
+        .stats {
+            position: absolute;
+            top: 24px;
+            right: 30px;
+            z-index: 20;
+            display: flex;
+            gap: 28px;
+            background: rgba(10, 14, 24, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 14px 28px;
+            pointer-events: none;
+            user-select: none;
+        }
+        .stats .item {
+            text-align: center;
+        }
+        .stats .item .num {
+            font-size: 24px;
+            font-weight: 700;
+            color: #ffd700;
+            letter-spacing: 1px;
+        }
+        .stats .item .label {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 2px;
+            letter-spacing: 1px;
+        }
+
+        /* ===== 右下角水印 / 图例说明 ===== */
+        .footer {
+            position: absolute;
+            bottom: 28px;
+            left: 30px;
+            z-index: 20;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.25);
+            letter-spacing: 1px;
+            pointer-events: none;
+            user-select: none;
+        }
+        .footer span {
+            margin-right: 18px;
+        }
+
+        /* ===== 图例覆盖（ECharts 自带，但补充样式） ===== */
+        .legend-tip {
+            position: absolute;
+            bottom: 28px;
+            right: 30px;
+            z-index: 20;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.3);
+            letter-spacing: 0.5px;
+            pointer-events: none;
+            user-select: none;
+            text-align: right;
+            line-height: 1.8;
+        }
+
+        /* ===== 加载遮罩 ===== */
+        #loading {
+            position: absolute;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #0b0f1a;
+            transition: opacity 0.8s ease;
+        }
+        #loading.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+        #loading .spinner {
+            width: 48px;
+            height: 48px;
+            border: 3px solid rgba(255, 215, 0, 0.15);
+            border-top-color: #ffd700;
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+        #loading p {
+            margin-top: 20px;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 16px;
+            letter-spacing: 2px;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* ===== 响应式 ===== */
+        @media (max-width: 820px) {
+            .header h1 {
+                font-size: 24px;
+            }
+            .header .sub {
+                font-size: 14px;
+                padding-left: 10px;
+            }
+            .stats {
+                padding: 10px 16px;
+                gap: 16px;
+                top: 16px;
+                right: 16px;
+            }
+            .stats .item .num {
+                font-size: 20px;
+            }
+            .stats .item .label {
+                font-size: 12px;
+            }
+            .footer {
+                display: none;
+            }
+            .legend-tip {
+                display: none;
+            }
+        }
+        @media (max-width: 500px) {
+            .header {
+                top: 14px;
+                left: 16px;
+            }
+            .header h1 {
+                font-size: 20px;
+            }
+            .header .sub {
+                font-size: 12px;
+                padding-left: 8px;
+                letter-spacing: 2px;
+            }
+            .stats {
+                padding: 6px 12px;
+                gap: 10px;
+                top: 12px;
+                right: 12px;
+                border-radius: 10px;
+            }
+            .stats .item .num {
+                font-size: 16px;
+            }
+            .stats .item .label {
+                font-size: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== 加载遮罩 ===== -->
+    <div id="loading">
+        <div class="spinner"></div>
+        <p>🌏 加载广西地图数据...</p>
+    </div>
+
+    <!-- ===== 地图容器 ===== -->
+    <div id="map-container">
+        <div id="chart"></div>
+
+        <!-- 顶部标题 -->
+        <div class="header">
+            <h1>🌾 广西 · 多民族分布</h1>
+            <div class="sub">AI 动态地图 &nbsp;·&nbsp; <em>12 个世居民族</em></div>
+        </div>
+
+        <!-- 统计信息 -->
+        <div class="stats" id="statsPanel">
+            <div class="item">
+                <div class="num" id="statNations">8</div>
+                <div class="label">民族</div>
+            </div>
+            <div class="item">
+                <div class="num" id="statPoints">0</div>
+                <div class="label">聚居点</div>
+            </div>
+            <div class="item">
+                <div class="num" id="statPop">—</div>
+                <div class="label">总人口 (万)</div>
+            </div>
+        </div>
+
+        <!-- 底部信息 -->
+        <div class="footer">
+            <span>🖱 悬停查看详情</span>
+            <span>🔍 滚轮缩放</span>
+            <span>📌 横州 · 钟山 高亮</span>
+        </div>
+        <div class="legend-tip">✦ 图例见右侧 · 点击可筛选</div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  1. 民族配色 & 基础数据
+        // ============================================================
+        const NATION_COLORS = {
+            '壮族': '#FF6B4A',
+            '汉族': '#FDD835',
+            '瑶族': '#AB47BC',
+            '苗族': '#42A5F5',
+            '侗族': '#26C6DA',
+            '仫佬族': '#FFA726',
+            '毛南族': '#EC407A',
+            '回族': '#26A69A',
+            '京族': '#7E57C2',
+            '水族': '#8D6E63',
+            '彝族': '#EF5350',
+            '仡佬族': '#78909C'
+        };
+
+        // 民族列表（用于图例）
+        const NATION_LIST = Object.keys(NATION_COLORS);
+
+        // 各地市中心坐标（用于生成分布点）
+        const CITY_CENTERS = {
+            '南宁市': [108.37, 22.82],
+            '柳州市': [109.42, 24.33],
+            '桂林市': [110.29, 25.28],
+            '梧州市': [111.28, 23.48],
+            '北海市': [109.12, 21.48],
+            '防城港市': [108.35, 21.69],
+            '钦州市': [108.65, 21.98],
+            '贵港市': [109.60, 23.11],
+            '玉林市': [110.18, 22.63],
+            '百色市': [106.62, 23.90],
+            '贺州市': [111.57, 24.40],
+            '河池市': [108.08, 24.70],
+            '来宾市': [109.22, 23.73],
+            '崇左市': [107.37, 22.38]
+        };
+
+        // 各地市主要民族（用于生成点）
+        const CITY_NATIONS = {
+            '南宁市': ['壮族', '汉族', '瑶族'],
+            '柳州市': ['壮族', '汉族', '苗族', '侗族'],
+            '桂林市': ['汉族', '壮族', '瑶族', '苗族'],
+            '梧州市': ['汉族', '壮族'],
+            '北海市': ['汉族', '壮族'],
+            '防城港市': ['壮族', '汉族', '京族'],
+            '钦州市': ['壮族', '汉族'],
+            '贵港市': ['汉族', '壮族'],
+            '玉林市': ['汉族'],
+            '百色市': ['壮族', '汉族', '瑶族', '苗族'],
+            '贺州市': ['汉族', '瑶族', '壮族', '苗族'],
+            '河池市': ['壮族', '汉族', '瑶族', '仫佬族', '毛南族'],
+            '来宾市': ['壮族', '汉族'],
+            '崇左市': ['壮族', '汉族']
+        };
+
+        // ============================================================
+        //  2. 生成模拟分布数据
+        // ============================================================
+        function generateNationPoints() {
+            const points = [];
+            let id = 0;
+
+            for (const [city, nations] of Object.entries(CITY_NATIONS)) {
+                const center = CITY_CENTERS[city];
+                if (!center) continue;
+
+                // 每个市生成 2~4 个点
+                const count = 2 + Math.floor(Math.random() * 3);
+                const usedNations = nations.slice();
+
+                for (let i = 0; i < count && usedNations.length > 0; i++) {
+                    // 随机选一个民族（从剩余中选，避免重复太多）
+                    const idx = Math.floor(Math.random() * usedNations.length);
+                    const nation = usedNations.splice(idx, 1)[0];
+
+                    // 随机偏移 0.05~0.35 度
+                    const angle = Math.random() * 2 * Math.PI;
+                    const dist = 0.08 + Math.random() * 0.28;
+                    const lng = center[0] + Math.cos(angle) * dist;
+                    const lat = center[1] + Math.sin(angle) * dist * 0.85;
+
+                    // 人口规模 0.5~8 万
+                    const pop = +(0.8 + Math.random() * 7.5).toFixed(1);
+
+                    // 地点名
+                    const nameMap = {
+                        '壮族': '壮寨',
+                        '汉族': '汉村',
+                        '瑶族': '瑶寨',
+                        '苗族': '苗寨',
+                        '侗族': '侗寨',
+                        '仫佬族': '仫佬寨',
+                        '毛南族': '毛南寨',
+                        '回族': '回民村',
+                        '京族': '京族村',
+                        '水族': '水寨',
+                        '彝族': '彝寨',
+                        '仡佬族': '仡佬寨'
+                    };
+                    const suffix = nameMap[nation] || '聚居地';
+                    const name = `${city.replace('市', '')}·${suffix}`;
+
+                    points.push({
+                        id: id++,
+                        name: name,
+                        value: [lng, lat],
+                        nation: nation,
+                        population: pop,
+                        city: city,
+                        // 用于 ECharts 单独样式
+                        itemStyle: {
+                            color: NATION_COLORS[nation] || '#888'
+                        }
+                    });
+                }
+            }
+
+            return points;
+        }
+
+        // ============================================================
+        //  3. 特殊标记：横州 & 钟山
+        // ============================================================
+        const SPECIAL_POINTS = [{
+            id: 'special_hengzhou',
+            name: '横州',
+            value: [109.26, 22.68],
+            nation: '壮族 · 汉族',
+            population: 89.7,
+            city: '南宁市',
+            isSpecial: true,
+            itemStyle: {
+                color: '#FFD700',
+                borderColor: '#FFD700',
+                borderWidth: 3,
+            },
+            symbolSize: 32,
+            // 标签由系列统一控制，不再单独设fontSize
+        }, {
+            id: 'special_zhongshan',
+            name: '钟山',
+            value: [111.30, 24.53],
+            nation: '汉族 · 瑶族 · 壮族',
+            population: 42.3,
+            city: '贺州市',
+            isSpecial: true,
+            itemStyle: {
+                color: '#FF6B4A',
+                borderColor: '#FF6B4A',
+                borderWidth: 3,
+            },
+            symbolSize: 30,
+        }];
+
+        // ============================================================
+        //  4. 主程序
+        // ============================================================
+        (function main() {
+            const chartDom = document.getElementById('chart');
+            const myChart = echarts.init(chartDom, 'dark');
+
+            // 生成数据
+            const nationPoints = generateNationPoints();
+            const allPoints = [...nationPoints, ...SPECIAL_POINTS];
+
+            // 更新统计
+            document.getElementById('statPoints').textContent = nationPoints.length;
+            const uniqueNations = new Set(nationPoints.map(p => p.nation));
+            document.getElementById('statNations').textContent = uniqueNations.size;
+            const totalPop = nationPoints.reduce((s, p) => s + p.population, 0);
+            document.getElementById('statPop').textContent = totalPop.toFixed(0);
+
+            // 加载 GeoJSON
+            const geoUrl = 'https://geo.datav.aliyun.com/areas_v3/bound/450000_full.json';
+            const loadingEl = document.getElementById('loading');
+
+            fetch(geoUrl)
+                .then(res => {
+                    if (!res.ok) throw new Error('GeoJSON 加载失败');
+                    return res.json();
+                })
+                .then(geoJson => {
+                    // 注册地图
+                    echarts.registerMap('guangxi', geoJson);
+
+                    // 配置 option
+                    const option = buildOption(allPoints);
+                    myChart.setOption(option);
+
+                    // 隐藏加载遮罩
+                    loadingEl.classList.add('hide');
+
+                    // 自适应
+                    window.addEventListener('resize', () => {
+                        myChart.resize();
+                    });
+
+                    // ===== 交互：点击弹窗 =====
+                    myChart.on('click', function(params) {
+                        if (params.componentType === 'series' && params.data) {
+                            const d = params.data;
+                            const nation = d.nation || '未知';
+                            const pop = d.population || '—';
+                            const city = d.city || '—';
+                            const name = d.name || '未命名';
+                            const isSpecial = d.isSpecial || false;
+                            const extra = isSpecial ? '⭐ 重要地标' : '民族聚居点';
+                            alert(
+                                `📍 ${name}\n` +
+                                `民族：${nation}\n` +
+                                `人口：${pop} 万人\n` +
+                                `所属市：${city}\n` +
+                                `类型：${extra}`
+                            );
+                        }
+                    });
+
+                    // ===== 首次加载完成动画 =====
+                    setTimeout(() => {
+                        myChart.dispatchAction({
+                            type: 'highlight',
+                            seriesIndex: 0,
+                            dataIndex: 0
+                        });
+                        setTimeout(() => {
+                            myChart.dispatchAction({
+                                type: 'downplay',
+                                seriesIndex: 0
+                            });
+                        }, 800);
+                    }, 1200);
+
+                })
+                .catch(err => {
+                    console.error(err);
+                    loadingEl.innerHTML = `
+                            <div style="color:#ff6b4a;font-size:40px;margin-bottom:16px;">⚠️</div>
+                            <p style="color:rgba(255,255,255,0.7);">地图数据加载失败，请检查网络后刷新</p>
+                            <p style="color:rgba(255,255,255,0.3);font-size:12px;margin-top:10px;">${err.message}</p>
+                        `;
+                });
+
+            // ============================================================
+            //  5. 构建 ECharts Option
+            // ============================================================
+            function buildOption(data) {
+                // 分离普通点和特殊点
+                const normalData = data.filter(d => !d.isSpecial);
+                const specialData = data.filter(d => d.isSpecial);
+
+                // 按民族分组（用于图例）
+                const nationGroups = {};
+                normalData.forEach(d => {
+                    const n = d.nation;
+                    if (!nationGroups[n]) nationGroups[n] = [];
+                    nationGroups[n].push(d);
+                });
+
+                // 构建图例数据
+                const legendData = Object.keys(nationGroups).sort();
+
+                return {
+                    // ----- 背景 -----
+                    backgroundColor: 'transparent',
+
+                    // ----- 图例 -----
+                    legend: {
+                        data: legendData,
+                        type: 'scroll',
+                        orient: 'vertical',
+                        right: 24,
+                        top: 'center',
+                        textStyle: {
+                            color: 'rgba(255,255,255,0.85)',
+                            fontSize: 16, // 增大图例字体
+                            fontWeight: 500,
+                            textShadowColor: 'rgba(0,0,0,0.5)',
+                            textShadowBlur: 4,
+                        },
+                        pageTextStyle: {
+                            color: 'rgba(255,255,255,0.5)',
+                            fontSize: 14,
+                        },
+                        icon: 'circle',
+                        itemWidth: 16,
+                        itemHeight: 16,
+                        itemGap: 14,
+                        backgroundColor: 'rgba(10,14,24,0.65)',
+                        borderColor: 'rgba(255,255,255,0.08)',
+                        borderWidth: 1,
+                        borderRadius: 12,
+                        padding: [18, 20],
+                        selectedMode: 'multiple',
+                    },
+
+                    // ----- 地理坐标系 -----
+                    geo: {
+                        map: 'guangxi',
+                        roam: true,
+                        zoom: 1.08,
+                        center: [108.8, 23.8],
+                        itemStyle: {
+                            areaColor: '#1a2338',
+                            borderColor: 'rgba(255,215,0,0.15)',
+                            borderWidth: 1.2,
+                            shadowColor: 'rgba(0,0,0,0.4)',
+                            shadowBlur: 12,
+                        },
+                        emphasis: {
+                            itemStyle: {
+                                areaColor: '#253a5a',
+                                borderColor: 'rgba(255,215,0,0.4)',
+                                borderWidth: 2,
+                            },
+                            label: {
+                                color: 'rgba(255,255,255,0.9)',
+                                fontSize: 16, // 增大悬浮时的地名
+                                fontWeight: 600,
+                                textShadowColor: 'rgba(0,0,0,0.9)',
+                                textShadowBlur: 8,
+                            }
+                        },
+                        label: {
+                            show: true,
+                            color: 'rgba(255,255,255,0.5)',
+                            fontSize: 14, // 增大地图上默认显示的市名
+                            fontWeight: 500,
+                            textShadowColor: 'rgba(0,0,0,0.6)',
+                            textShadowBlur: 4,
+                        },
+                        regions: []
+                    },
+
+                    // ----- 系列 -----
+                    series: [{
+                        // 主系列：民族分布散点
+                        name: '民族分布',
+                        type: 'scatter',
+                        coordinateSystem: 'geo',
+                        data: normalData,
+                        symbol: 'circle',
+                        symbolSize: function(val, params) {
+                            const pop = params.data.population || 1;
+                            return 8 + Math.sqrt(pop) * 2.2;
+                        },
+                        itemStyle: {
+                            color: function(params) {
+                                const nation = params.data.nation;
+                                return NATION_COLORS[nation] || '#888';
+                            },
+                            shadowColor: 'rgba(0,0,0,0.4)',
+                            shadowBlur: 8,
+                            opacity: 0.92,
+                            borderColor: 'rgba(255,255,255,0.15)',
+                            borderWidth: 0.5,
+                        },
+                        emphasis: {
+                            itemStyle: {
+                                borderColor: '#fff',
+                                borderWidth: 2,
+                                shadowBlur: 20,
+                                shadowColor: 'rgba(255,215,0,0.3)',
+                            },
+                            label: {
+                                show: true,
+                                formatter: function(params) {
+                                    const d = params.data;
+                                    return `${d.name}\n${d.nation} · ${d.population}万人`;
+                                },
+                                position: 'top',
+                                color: '#fff',
+                                fontSize: 16, // 增大悬浮标签
+                                fontWeight: 600,
+                                textShadowColor: 'rgba(0,0,0,0.9)',
+                                textShadowBlur: 10,
+                                backgroundColor: 'rgba(10,14,24,0.75)',
+                                padding: [8, 16],
+                                borderRadius: 10,
+                                borderColor: 'rgba(255,215,0,0.2)',
+                                borderWidth: 1,
+                            }
+                        },
+                        tooltip: {
+                            formatter: function(params) {
+                                const d = params.data;
+                                return `
+                                        <strong>📍 ${d.name}</strong><br/>
+                                        民族：${d.nation}<br/>
+                                        人口：${d.population} 万人<br/>
+                                        所属：${d.city || '—'}
+                                    `;
+                            },
+                            backgroundColor: 'rgba(10,14,24,0.85)',
+                            borderColor: 'rgba(255,215,0,0.2)',
+                            borderWidth: 1,
+                            textStyle: {
+                                color: '#fff',
+                                fontSize: 15, // 增大tooltip字体
+                            },
+                            padding: [12, 18],
+                            extraCssText: 'backdrop-filter: blur(8px); border-radius: 12px;',
+                        },
+                        animationDelay: function(idx) {
+                            return idx * 30;
+                        },
+                        animationDuration: 1200,
+                        animationEasing: 'cubicOut',
+                        rippleEffect: {
+                            brushType: 'stroke',
+                            scale: 4,
+                            period: 3,
+                        },
+                        select: {
+                            itemStyle: {
+                                borderColor: '#fff',
+                                borderWidth: 3,
+                                shadowBlur: 30,
+                            }
+                        }
+                    }, {
+                        // 特殊标记系列：横州 & 钟山
+                        name: '重要地标',
+                        type: 'scatter',
+                        coordinateSystem: 'geo',
+                        data: specialData,
+                        symbol: 'pin',
+                        symbolSize: function(val, params) {
+                            return params.data.symbolSize || 34;
+                        },
+                        itemStyle: {
+                            color: function(params) {
+                                return params.data.itemStyle?.color || '#FFD700';
+                            },
+                            borderColor: function(params) {
+                                return params.data.itemStyle?.borderColor || '#FFD700';
+                            },
+                            borderWidth: function(params) {
+                                return params.data.itemStyle?.borderWidth || 3;
+                            },
+                            shadowColor: 'rgba(255,215,0,0.5)',
+                            shadowBlur: 24,
+                            opacity: 1,
+                        },
+                        label: {
+                            show: true,
+                            formatter: function(params) {
+                                return params.data.name;
+                            },
+                            position: 'top',
+                            color: '#fff',
+                            fontSize: 22, // 增大特殊地标标签
+                            fontWeight: 'bold',
+                            textShadowColor: 'rgba(0,0,0,0.9)',
+                            textShadowBlur: 14,
+                            backgroundColor: 'rgba(10,14,24,0.6)',
+                            padding: [6, 18],
+                            borderRadius: 10,
+                            borderColor: 'rgba(255,215,0,0.3)',
+                            borderWidth: 1.5,
+                        },
+                        emphasis: {
+                            scale: 1.4,
+                            itemStyle: {
+                                shadowBlur: 40,
+                                shadowColor: 'rgba(255,215,0,0.7)',
+                            },
+                            label: {
+                                fontSize: 26,
+                                backgroundColor: 'rgba(10,14,24,0.8)',
+                                padding: [8, 22],
+                            }
+                        },
+                        tooltip: {
+                            formatter: function(params) {
+                                const d = params.data;
+                                return `
+                                        <strong>⭐ ${d.name}</strong><br/>
+                                        民族：${d.nation}<br/>
+                                        人口：${d.population} 万人<br/>
+                                        所属：${d.city || '—'}<br/>
+                                        <span style="color:#ffd700;">✦ 重要地标</span>
+                                    `;
+                            },
+                            backgroundColor: 'rgba(10,14,24,0.9)',
+                            borderColor: 'rgba(255,215,0,0.4)',
+                            borderWidth: 1,
+                            textStyle: {
+                                color: '#fff',
+                                fontSize: 15,
+                            },
+                            padding: [12, 18],
+                            extraCssText: 'backdrop-filter: blur(8px); border-radius: 12px;',
+                        },
+                        animationDelay: 200,
+                        animationDuration: 1000,
+                        animationEasing: 'elasticOut',
+                    }],
+
+                    tooltip: {
+                        trigger: 'item',
+                        confine: true,
+                    },
+
+                    animation: true,
+                    animationDuration: 800,
+                    animationEasing: 'cubicOut',
+                    animationDelay: 0,
+                };
+            }
+
+            // ============================================================
+            //  6. 额外：脉冲动画效果（用定时器模拟）
+            // ============================================================
+            let pulsePhase = 0;
+            setInterval(() => {
+                pulsePhase = (pulsePhase + 1) % 60;
+                // 保留空操作，避免影响性能
+            }, 100);
+
+        })();
+    </script>
+
+</body>
+</html>
